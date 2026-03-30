@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SDS-Analysis 股票分析系统</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f5f5f5; color: #333; }
+        .container { max-width: 1400px; margin: 0 auto; padding: 20px; }
+        
+        /* Header */
+        .header { background: linear-gradient(135deg, #1a237e 0%, #283593 100%); color: white; padding: 20px; border-radius: 12px; margin-bottom: 20px; }
+        .header h1 { font-size: 28px; margin-bottom: 5px; }
+        .header p { opacity: 0.8; font-size: 14px; }
+        
+        /* Tabs */
+        .tabs { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
+        .tab { padding: 12px 24px; background: white; border: none; border-radius: 8px; cursor: pointer; font-size: 15px; font-weight: 500; transition: all 0.2s; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        .tab:hover { background: #e8eaf6; }
+        .tab.active { background: #1a237e; color: white; }
+        
+        /* Card */
+        .card { background: white; border-radius: 12px; padding: 24px; margin-bottom: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+        .card-title { font-size: 18px; font-weight: 600; margin-bottom: 16px; color: #1a237e; }
+        
+        /* Grid */
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
+        .grid-2 { grid-template-columns: repeat(2, 1fr); }
+        
+        /* Stats */
+        .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 20px; }
+        .stat-box { background: white; padding: 20px; border-radius: 12px; text-align: center; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+        .stat-label { font-size: 13px; color: #666; margin-bottom: 8px; }
+        .stat-value { font-size: 24px; font-weight: 700; }
+        .stat-value.positive { color: #e53935; }
+        .stat-value.negative { color: #43a047; }
+        
+        /* Form */
+        .form-group { margin-bottom: 16px; }
+        .form-group label { display: block; margin-bottom: 6px; font-weight: 500; color: #555; }
+        .form-group input, .form-group select { width: 100%; padding: 10px 12px; border: 1px solid #ddd; border-radius: 8px; font-size: 14px; transition: border-color 0.2s; }
+        .form-group input:focus, .form-group select:focus { outline: none; border-color: #1a237e; }
+        .btn { padding: 12px 24px; border: none; border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: 500; transition: all 0.2s; }
+        .btn-primary { background: #1a237e; color: white; }
+        .btn-primary:hover { background: #283593; }
+        .btn-danger { background: #e53935; color: white; }
+        .btn-danger:hover { background: #c62828; }
+        .btn-success { background: #43a047; color: white; }
+        .btn-success:hover { background: #388e3c; }
+        .btn-sm { padding: 6px 12px; font-size: 12px; }
+        
+        /* Table */
+        .table { width: 100%; border-collapse: collapse; }
+        .table th, .table td { padding: 12px; text-align: left; border-bottom: 1px solid #eee; }
+        .table th { background: #f8f9fa; font-weight: 600; color: #555; font-size: 13px; }
+        .table tr:hover { background: #f8f9fa; }
+        .table .positive { color: #e53935; }
+        .table .negative { color: #43a047; }
+        
+        /* Search */
+        .search-box { display: flex; gap: 10px; margin-bottom: 20px; }
+        .search-box input { flex: 1; padding: 12px; border: 1px solid #ddd; border-radius: 8px; font-size: 14px; }
+        .stock-item { display: flex; justify-content: space-between; padding: 12px; border-bottom: 1px solid #eee; cursor: pointer; transition: background 0.2s; }
+        .stock-item:hover { background: #f8f9fa; }
+        .stock-code { font-weight: 600; color: #1a237e; }
+        .stock-name { color: #666; font-size: 13px; }
+        
+        /* Chart */
+        .chart-container { position: relative; height: 400px; }
+        
+        /* Brokerage */
+        .brokerage-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+        .brokerage-item { padding: 12px; border: 2px solid #eee; border-radius: 8px; cursor: pointer; transition: all 0.2s; }
+        .brokerage-item:hover { border-color: #1a237e; }
+        .brokerage-item.selected { border-color: #1a237e; background: #e8eaf6; }
+        .brokerage-name { font-weight: 600; margin-bottom: 4px; }
+        .brokerage-rate { font-size: 12px; color: #666; }
+        
+        /* Section */
+        .section { display: none; }
+        .section.active { display: block; }
+        
+        /* Loading */
+        .loading { text-align: center; padding: 40px; color: #666; }
+        .spinner { display: inline-block; width: 30px; height: 30px; border: 3px solid #f3f3f3; border-top: 3px solid #1a237e; border-radius: 50%; animation: spin 1s linear infinite; margin-bottom: 10px; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        
+        /* Fees breakdown */
+        .fees-table { width: auto; margin: 0 auto; }
+        .fees-table td { padding: 8px 16px; border-bottom: 1px solid #eee; }
+        .fees-table td:last-child { text-align: right; font-weight: 500; }
+        
+        /* Toast */
+        .toast { position: fixed; bottom: 20px; right: 20px; padding: 16px 24px; background: #333; color: white; border-radius: 8px; z-index: 1000; animation: slideIn 0.3s ease; }
+        .toast.success { background: #43a047; }
+        .toast.error { background: #e53935; }
+        @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+        
+        /* Responsive */
+        @media (max-width: 768px) {
+            .container { padding: 10px; }
+            .header { padding: 15px; }
+            .header h1 { font-size: 22px; }
+            .card { padding: 16px; }
+            .stats { grid-template-columns: repeat(2, 1fr); }
+            .table { font-size: 13px; }
+            .table th, .table td { padding: 8px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📈 SDS-Analysis 股票分析系统</h1>
+            <p>模拟交易 · 自选关注 · 盈亏分析</p>
+        </div>
+        
+        <div class="tabs">
+            <button class="tab active" onclick="showSection('positions')">📊 持仓管理</button>
+            <button class="tab" onclick="showSection('buy')">🛒 买入股票</button>
+            <button class="tab" onclick="showSection('watchlist')">⭐ 自选股</button>
+            <button class="tab" onclick="showSection('analysis')">📈 每日分析</button>
+        </div>
+        
+        <!-- 持仓管理 -->
+        <div id="section-positions" class="section active">
+            <div class="stats" id="pnl-stats">
+                <div class="stat-box">
+                    <div class="stat-label">总市值</div>
+                    <div class="stat-value" id="total-value">¥ 0.00</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-label">总成本</div>
+                    <div class="stat-value" id="total-cost">¥ 0.00</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-label">浮动盈亏</div>
+                    <div class="stat-value" id="total-pnl">¥ 0.00</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-label">盈亏率</div>
+                    <div class="stat-value" id="total-pnl-rate">0.00%</div>
+                </div>
+            </div>
+            
+            <div class="card">
+                <div class="card-title">盈亏走势图</div>
+                <div class="chart-container">
+                    <canvas id="pnlChart"></canvas>
+                </div>
+            </div>
+            
+            <div class="card">
+                <div class="card-title">持仓列表</div>
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>股票代码</th>
+                            <th>名称</th>
+                            <th>持仓数量</th>
+                            <th>成本价</th>
+                            <th>当前价</th>
+                            <th>市值</th>
+                            <th>浮动盈亏</th>
+                            <th>盈亏率</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="positions-table"></tbody>
+                </table>
+            </div>
+        </div>
+        
+        <!-- 买入股票 -->
+        <div id="section-buy" class="section">
+            <div class="grid">
+                <div class="card">
+                    <div class="card-title">选择股票</div>
+                    <div class="search-box">
+                        <input type="text" id="stock-search" placeholder="输入股票代码或名称搜索" oninput="searchStock()">
+                    </div>
+                    <div id="search-results"></div>
+                </div>
+                
+                <div class="card">
+                    <div class="card-title">买入设置</div>
+                    <div class="form-group">
+                        <label>已选股票</label>
+                        <div id="selected-stock" style="padding: 12px; background: #f8f9fa; border-radius: 8px; color: #666;">请先搜索并选择股票</div>
+                    </div>
+                    <div class="form-group">
+                        <label>当前价格 (¥)</label>
+                        <input type="number" id="buy-price" step="0.01" min="0" placeholder="输入买入价格">
+                    </div>
+                    <div class="form-group">
+                        <label>买入数量 (手)</label>
+                        <input type="number" id="buy-quantity" min="1" step="1" placeholder="必须是100的整数倍">
+                        <small style="color: #666;">每手=100股</small>
+                    </div>
+                    <div class="form-group">
+                        <label>证券公司</label>
+                        <div class="brokerage-list">
+                            <div class="brokerage-item selected" data-brokerage="华西证券" onclick="selectBrokerage(this)">
+                                <div class="brokerage-name">华西证券</div>
+                                <div class="brokerage-rate">佣金万2.5，最低5元</div>
+                            </div>
+                            <div class="brokerage-item" data-brokerage="中信证券" onclick="selectBrokerage(this)">
+                                <div class="brokerage-name">中信证券</div>
+                                <div class="brokerage-rate">佣金万3，最低5元</div>
+                            </div>
+                            <div class="brokerage-item" data-brokerage="国泰君安" onclick="selectBrokerage(this)">
+                                <div class="brokerage-name">国泰君安</div>
+                                <div class="brokerage-rate">佣金万2.5，最低5元</div>
+                            </div>
+                            <div class="brokerage-item" data-brokerage="招商证券" onclick="selectBrokerage(this)">
+                                <div class="brokerage-name">招商证券</div>
+                                <div class="brokerage-rate">佣金万2，最低5元</div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <button class="btn btn-primary" onclick="calculateBuy()" style="margin-bottom: 16px;">计算费用</button>
+                    
+                    <div id="fees-breakdown"></div>
+                    
+                    <button class="btn btn-success" onclick="executeBuy()" style="margin-top: 16px; width: 100%;">确认买入</button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 自选股 -->
+        <div id="section-watchlist" class="section">
+            <div class="grid">
+                <div class="card">
+                    <div class="card-title">添加自选</div>
+                    <div class="search-box">
+                        <input type="text" id="watchlist-search" placeholder="输入股票代码或名称搜索" oninput="searchStockForWatchlist()">
+                    </div>
+                    <div id="watchlist-search-results"></div>
+                </div>
+                
+                <div class="card" style="grid-column: span 2;">
+                    <div class="card-title">我的自选</div>
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th>股票代码</th>
+                                <th>名称</th>
+                                <th>现价</th>
+                                <th>涨跌幅</th>
+                                <th>成交量</th>
+                                <th>成交额</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="watchlist-table"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 每日分析 -->
+        <div id="section-analysis" class="section">
+            <div class="grid">
+                <div class="card">
+                    <div class="card-title">今日概况</div>
+                    <div class="stats">
+                        <div class="stat-box">
+                            <div class="stat-label">持仓市值</div>
+                            <div class="stat-value" id="analysis-value">¥ 0.00</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-label">持仓成本</div>
+                            <div class="stat-value" id="analysis-cost">¥ 0.00</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-label">当日盈亏</div>
+                            <div class="stat-value" id="analysis-pnl">¥ 0.00</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-label">盈亏率</div>
+                            <div class="stat-value" id="analysis-rate">0.00%</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="card">
+                    <div class="card-title">操作记录</div>
+                    <div id="operation-history">暂无操作记录</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div id="toast" class="toast" style="display: none;"></div>
+    
+    <script>
+        // API Base URL
+        const API_BASE = '';
+        
+        // State
+        let selectedStock = null;
+        let selectedBrokerage = '华西证券';
+        let pnlChart = null;
+        let pnlHistory = [];
+        
+        // Show toast
+        function showToast(message, type = 'success') {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.className = 'toast ' + type;
+            toast.style.display = 'block';
+            setTimeout(() => toast.style.display = 'none', 3000);
+        }
+        
+        // Section navigation
+        function showSection(name) {
+            document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            document.getElementById('section-' + name).classList.add('active');
+            event.target.classList.add('active');
+            
+            if (name === 'positions') loadPositions();
+            if (name === 'watchlist') loadWatchlist();
+            if (name === 'analysis') loadAnalysis();
+        }
+        
+        // Load positions
+        async function loadPositions() {
+            try {
+                const resp = await fetch(API_BASE + '/api/positions');
+                const data = await resp.json();
+                
+                document.getElementById('total-value').textContent = '¥ ' + formatNumber(data.total_value);
+                document.getElementById('total-cost').textContent = '¥ ' + formatNumber(data.total_cost);
+                document.getElementById('total-pnl').textContent = '¥ ' + formatNumber(data.total_pnl);
+                document.getElementById('total-pnl').className = 'stat-value ' + (data.total_pnl >= 0 ? 'positive' : 'negative');
+                document.getElementById('total-pnl-rate').textContent = formatNumber(data.total_pnl_rate) + '%';
+                document.getElementById('total-pnl-rate').className = 'stat-value ' + (data.total_pnl_rate >= 0 ? 'positive' : 'negative');
+                
+                // Update table
+                const tbody = document.getElementById('positions-table');
+                tbody.innerHTML = data.positions.map(p => `
+                    <tr>
+                        <td>${p.stock_code}</td>
+                        <td>${p.stock_name}</td>
+                        <td>${p.quantity}</td>
+                        <td>¥${p.avg_cost.toFixed(3)}</td>
+                        <td>¥${p.current_price || '-'}</td>
+                        <td>¥${p.market_value || '-'}</td>
+                        <td class="${p.floating_pnl >= 0 ? 'positive' : 'negative'}">${p.floating_pnl >= 0 ? '+' : ''}¥${formatNumber(p.floating_pnl)}</td>
+                        <td class="${p.pnl_rate >= 0 ? 'positive' : 'negative'}">${p.pnl_rate >= 0 ? '+' : ''}${formatNumber(p.pnl_rate)}%</td>
+                        <td><button class="btn btn-danger btn-sm" onclick="sellPosition(${p.id})">卖出</button></td>
+                    </tr>
+                `).join('');
+                
+                // Update chart
+                updatePnLChart(data);
+            } catch (e) {
+                console.error('Failed to load positions:', e);
+            }
+        }
+        
+        // Update P&L Chart
+        function updatePnLChart(data) {
+            const ctx = document.getElementById('pnlChart').getContext('2d');
+            if (pnlChart) pnlChart.destroy();
+            
+            pnlHistory.push({ time: new Date(), value: data.total_value, cost: data.total_cost });
+            if (pnlHistory.length > 100) pnlHistory.shift();
+            
+            pnlChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: pnlHistory.map(h => h.time.toLocaleTimeString()),
+                    datasets: [
+                        {
+                            label: '市值',
+                            data: pnlHistory.map(h => h.value),
+                            borderColor: '#1a237e',
+                            backgroundColor: 'rgba(26, 35, 126, 0.1)',
+                            fill: true,
+                            tension: 0.4
+                        },
+                        {
+                            label: '成本',
+                            data: pnlHistory.map(h => h.cost),
+                            borderColor: '#999',
+                            borderDash: [5, 5],
+                            fill: false
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { position: 'top' } },
+                    scales: { y: { beginAtZero: false } }
+                }
+            });
+        }
+        
+        // Search stock
+        let searchTimeout = null;
+        async function searchStock() {
+            clearTimeout(searchTimeout);
+            searchTimeout = setTimeout(async () => {
+                const q = document.getElementById('stock-search').value.trim();
+                if (!q) {
+                    document.getElementById('search-results').innerHTML = '';
+                    return;
+                }
+                
+                try {
+                    const resp = await fetch(API_BASE + '/api/stocks/search?q=' + encodeURIComponent(q));
+                    const stocks = await resp.json();
+                    
+                    document.getElementById('search-results').innerHTML = stocks.map(s => `
+                        <div class="stock-item" onclick="selectStock('${s.stock_code}', '${s.stock_name}')">
+                            <div><span class="stock-code">${s.stock_code}</span> <span class="stock-name">${s.stock_name}</span></div>
+                            <span style="color: #999">${s.market}</span>
+                        </div>
+                    `).join('');
+                } catch (e) {
+                    console.error('Search failed:', e);
+                }
+            }, 300);
+        }
+        
+        // Search for watchlist
+        async function searchStockForWatchlist() {
+            const q = document.getElementById('watchlist-search').value.trim();
+            if (!q) {
+                document.getElementById('watchlist-search-results').innerHTML = '';
+                return;
+            }
+            
+            try {
+                const resp = await fetch(API_BASE + '/api/stocks/search?q=' + encodeURIComponent(q));
+                const stocks = await resp.json();
+                
+                document.getElementById('watchlist-search-results').innerHTML = stocks.map(s => `
+                    <div class="stock-item" onclick="addToWatchlist('${s.stock_code}', '${s.stock_name}')">
+                        <div><span class="stock-code">${s.stock_code}</span> <span class="stock-name">${s.stock_name}</span></div>
+                        <button class="btn btn-success btn-sm">+ 添加</button>
+                    </div>
+                `).join('');
+            } catch (e) {
+                console.error('Search failed:', e);
+            }
+        }
+        
+        // Select stock
+        async function selectStock(code, name) {
+            selectedStock = { code, name };
+            document.getElementById('selected-stock').innerHTML = `<strong>${code}</strong> ${name}`;
+            document.getElementById('stock-search').value = '';
+            document.getElementById('search-results').innerHTML = '';
+            
+            // Fetch current price
+            try {
+                const resp = await fetch(API_BASE + '/api/stocks/quote?stock_codes=' + code);
+                const quotes = await resp.json();
+                if (quotes.length > 0) {
+                    document.getElementById('buy-price').value = quotes[0].current_price;
+                }
+            } catch (e) {
+                console.error('Failed to get quote:', e);
+            }
+        }
+        
+        // Select brokerage
+        function selectBrokerage(el) {
+            document.querySelectorAll('.brokerage-item').forEach(e => e.classList.remove('selected'));
+            el.classList.add('selected');
+            selectedBrokerage = el.dataset.brokerage;
+        }
+        
+        // Calculate buy fees
+        async function calculateBuy() {
+            if (!selectedStock) {
+                showToast('请先选择股票', 'error');
+                return;
+            }
+            
+            const price = parseFloat(document.getElementById('buy-price').value);
+            const quantity = parseInt(document.getElementById('buy-quantity').value);
+            
+            if (!price || price <= 0) {
+                showToast('请输入有效的价格', 'error');
+                return;
+            }
+            if (!quantity || quantity % 100 !== 0) {
+                showToast('买入数量必须是100的整数倍', 'error');
+                return;
+            }
+            
+            const amount = price * quantity;
+            const isShanghai = selectedStock.code.startsWith('6') || selectedStock.code.startsWith('9');
+            
+            // Brokerage commission
+            const rates = { '华西证券': 0.00025, '中信证券': 0.0003, '国泰君安': 0.00025, '招商证券': 0.0002 };
+            const rate = rates[selectedBrokerage] || 0.00025;
+            const commission = Math.max(amount * rate, 5);
+            
+            // Transfer fee (Shanghai only)
+            const transferFee = isShanghai ? amount * 0.0001 : 0;
+            
+            // Regulatory fee
+            const regulatoryFee = amount * 0.00002;
+            
+            // Handling fee
+            const handlingFee = amount * 0.0000487;
+            
+            const totalFees = commission + transferFee + regulatoryFee + handlingFee;
+            const totalCost = amount + totalFees;
+            const costPrice = totalCost / quantity;
+            
+            document.getElementById('fees-breakdown').innerHTML = `
+                <table class="fees-table">
+                    <tr><td>成交金额</td><td>¥${formatNumber(amount)}</td></tr>
+                    <tr><td>券商佣金</td><td>¥${formatNumber(commission)}</td></tr>
+                    ${isShanghai ? `<tr><td>过户费</td><td>¥${formatNumber(transferFee)}</td></tr>` : ''}
+                    <tr><td>证管费</td><td>¥${formatNumber(regulatoryFee)}</td></tr>
+                    <tr><td>经手费</td><td>¥${formatNumber(handlingFee)}</td></tr>
+                    <tr><td><strong>总费用</strong></td><td><strong>¥${formatNumber(totalFees)}</strong></td></tr>
+                    <tr><td><strong>总成本</strong></td><td><strong>¥${formatNumber(totalCost)}</strong></td></tr>
+                    <tr><td><strong>成本价/股</strong></td><td><strong>¥${costPrice.toFixed(3)}</strong></td></tr>
+                </table>
+            `;
+        }
+        
+        // Execute buy
+        async function executeBuy() {
+            if (!selectedStock) {
+                showToast('请先选择股票', 'error');
+                return;
+            }
+            
+            const price = parseFloat(document.getElementById('buy-price').value);
+            const quantity = parseInt(document.getElementById('buy-quantity').value);
+            
+            if (!price || !quantity) {
+                showToast('请填写完整信息', 'error');
+                return;
+            }
+            if (quantity % 100 !== 0) {
+                showToast('买入数量必须是100的整数倍', 'error');
+                return;
+            }
+            
+            try {
+                const resp = await fetch(API_BASE + '/api/positions', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        stock_code: selectedStock.code,
+                        stock_name: selectedStock.name,
+                        price: price,
+                        quantity: quantity,
+                        brokerage: selectedBrokerage
+                    })
+                });
+                
+                if (resp.ok) {
+                    showToast('买入成功！');
+                    selectedStock = null;
+                    document.getElementById('selected-stock').innerHTML = '请先搜索并选择股票';
+                    document.getElementById('fees-breakdown').innerHTML = '';
+                    document.getElementById('buy-price').value = '';
+                    document.getElementById('buy-quantity').value = '';
+                    showSection('positions');
+                } else {
+                    const err = await resp.json();
+                    showToast(err.detail || '买入失败', 'error');
+                }
+            } catch (e) {
+                showToast('买入失败: ' + e.message, 'error');
+            }
+        }
+        
+        // Sell position
+        async function sellPosition(id) {
+            const price = prompt('请输入卖出价格:');
+            if (!price) return;
+            
+            try {
+                const resp = await fetch(API_BASE + '/api/positions/' + id + '?sell_price=' + price, {
+                    method: 'DELETE'
+                });
+                const result = await resp.json();
+                
+                if (resp.ok) {
+                    showToast(`卖出成功！盈亏: ¥${formatNumber(result.profit_loss)} (${formatNumber(result.profit_loss_rate)}%)`);
+                    loadPositions();
+                } else {
+                    showToast(result.detail || '卖出失败', 'error');
+                }
+            } catch (e) {
+                showToast('卖出失败: ' + e.message, 'error');
+            }
+        }
+        
+        // Load watchlist
+        async function loadWatchlist() {
+            try {
+                const resp = await fetch(API_BASE + '/api/watchlist');
+                const items = await resp.json();
+                
+                const tbody = document.getElementById('watchlist-table');
+                if (items.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#999;padding:40px;">暂无自选股</td></tr>';
+                    return;
+                }
+                
+                tbody.innerHTML = items.map(item => `
+                    <tr>
+                        <td>${item.stock_code}</td>
+                        <td>${item.stock_name}</td>
+                        <td>${item.current_price ? '¥' + item.current_price : '-'}</td>
+                        <td class="${item.change_rate >= 0 ? 'positive' : 'negative'}">${item.change_rate ? (item.change_rate >= 0 ? '+' : '') + item.change_rate + '%' : '-'}</td>
+                        <td>${item.volume ? formatNumber(item.volume) : '-'}</td>
+                        <td>${item.amount ? formatNumber(item.amount) : '-'}</td>
+                        <td>
+                            <button class="btn btn-danger btn-sm" onclick="removeFromWatchlist('${item.stock_code}')">删除</button>
+                            <button class="btn btn-primary btn-sm" onclick="analyzeStock('${item.stock_code}')">分析</button>
+                        </td>
+                    </tr>
+                `).join('');
+            } catch (e) {
+                console.error('Failed to load watchlist:', e);
+            }
+        }
+        
+        // Add to watchlist
+        async function addToWatchlist(code, name) {
+            try {
+                const resp = await fetch(API_BASE + '/api/watchlist', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ stock_code: code, stock_name: name })
+                });
+                
+                if (resp.ok) {
+                    showToast('已添加到自选');
+                    document.getElementById('watchlist-search').value = '';
+                    document.getElementById('watchlist-search-results').innerHTML = '';
+                    loadWatchlist();
+                } else {
+                    const err = await resp.json();
+                    showToast(err.detail || '添加失败', 'error');
+                }
+            } catch (e) {
+                showToast('添加失败: ' + e.message, 'error');
+            }
+        }
+        
+        // Remove from watchlist
+        async function removeFromWatchlist(code) {
+            try {
+                const resp = await fetch(API_BASE + '/api/watchlist/' + code, { method: 'DELETE' });
+                if (resp.ok) {
+                    showToast('已从自选删除');
+                    loadWatchlist();
+                }
+            } catch (e) {
+                showToast('删除失败', 'error');
+            }
+        }
+        
+        // Load analysis
+        async function loadAnalysis() {
+            try {
+                const resp = await fetch(API_BASE + '/api/analysis/daily');
+                const data = await resp.json();
+                
+                document.getElementById('analysis-value').textContent = '¥ ' + formatNumber(data.total_value);
+                document.getElementById('analysis-cost').textContent = '¥ ' + formatNumber(data.total_cost);
+                document.getElementById('analysis-pnl').textContent = '¥ ' + formatNumber(data.daily_pnl);
+                document.getElementById('analysis-pnl').className = 'stat-value ' + (data.daily_pnl >= 0 ? 'positive' : 'negative');
+                document.getElementById('analysis-rate').textContent = formatNumber(data.daily_pnl_rate) + '%';
+                document.getElementById('analysis-rate').className = 'stat-value ' + (data.daily_pnl_rate >= 0 ? 'positive' : 'negative');
+            } catch (e) {
+                console.error('Failed to load analysis:', e);
+            }
+        }
+        
+        // Analyze stock (placeholder - would show K-line chart)
+        function analyzeStock(code) {
+            showToast('K线分析功能开发中...');
+        }
+        
+        // Format number
+        function formatNumber(num) {
+            if (num === null || num === undefined) return '0.00';
+            return parseFloat(num).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+        }
+        
+        // Auto refresh positions every 10 seconds
+        setInterval(() => {
+            if (document.getElementById('section-positions').classList.contains('active')) {
+                loadPositions();
+            }
+        }, 10000);
+        
+        // Initial load
+        loadPositions();
+    </script>
+</body>
+</html>
